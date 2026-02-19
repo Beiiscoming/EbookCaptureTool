@@ -555,18 +555,46 @@ function toggleMode(btn, mode) {
   ['L1','L2','L3','gram'].forEach(renderSection);
 }
 
-// 語音朗讀
+// 語音朗讀 - 手機相容版
+let deVoice = null;
+let speechReady = false;
+
+function loadVoices() {
+  const voices = speechSynthesis.getVoices();
+  // 優先找德語語音
+  deVoice = voices.find(v => v.lang === 'de-DE')
+    || voices.find(v => v.lang.startsWith('de'))
+    || null;
+  if (voices.length > 0) speechReady = true;
+}
+
+if ('speechSynthesis' in window) {
+  loadVoices();
+  speechSynthesis.onvoiceschanged = loadVoices;
+  // iOS 需要第一次用戶互動來初始化語音
+  document.addEventListener('touchstart', function initSpeech() {
+    const u = new SpeechSynthesisUtterance('');
+    u.volume = 0;
+    speechSynthesis.speak(u);
+    document.removeEventListener('touchstart', initSpeech);
+  }, { once: true });
+}
+
 function speak(text, btn) {
-  if ('speechSynthesis' in window) {
-    speechSynthesis.cancel();
+  if (!('speechSynthesis' in window)) return;
+  // 手機上需要先 cancel 再等一下
+  speechSynthesis.cancel();
+  setTimeout(() => {
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'de-DE';
+    if (deVoice) u.voice = deVoice;
     u.rate = 0.85;
+    u.volume = 1;
     if (btn) btn.classList.add('playing');
     u.onend = () => { if(btn) btn.classList.remove('playing'); };
     u.onerror = () => { if(btn) btn.classList.remove('playing'); };
     speechSynthesis.speak(u);
-  }
+  }, 100);
 }
 
 // 小測驗
